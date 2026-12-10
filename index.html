@@ -93,24 +93,26 @@
   <!-- =========================================================================
        1. TOP HEADER BAR: Responsive RSB Brand Logo + Campus Pill + Instant Clock
        ========================================================================= -->
-  <header class="w-full bg-white text-[#001489] px-5 lg:px-8 py-2.5 flex items-center justify-between gap-4 border-b-4 border-[#001489] shadow-xl shrink-0 z-20" style="height: 10.5vh; min-height: 74px; max-height: 118px;">
+  <header class="w-full bg-white text-[#00008B] px-5 lg:px-8 py-2.5 flex items-center justify-between gap-4 border-b-4 border-[#00008B] shadow-xl shrink-0 z-20" style="height: 10.5vh; min-height: 74px; max-height: 118px;">
 
-    <!-- Left: Vector Double-R Monogram + Non-Clipping Responsive Wordmark -->
-    <div class="flex items-center gap-3 min-w-0 flex-1">
-      <svg class="h-[76%] max-h-[74px] w-auto shrink-0" viewBox="0 0 132 138" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ross School of Business Monogram">
-        <g fill="#001489">
-          <!-- Left Mirrored R -->
-          <path d="M59 12H33C15.5 12 4 23 4 40.5C4 54 11.5 63.2 24 67L5.5 114.5C4.2 117.6 2.5 118.5 0 118.5V127H26.5L44 76.5H51V118.5H43.5V127H64V12H59ZM51 63.5H34C24.2 63.5 19 57.2 19 45.5C19 33.2 24.8 26 35.5 26H51V63.5Z"/>
-          <!-- Right Forward R -->
-          <path d="M73 12H99C116.5 12 128 23 128 40.5C128 54 120.5 63.2 108 67L126.5 114.5C127.8 117.6 129.5 118.5 132 118.5V127H105.5L88 76.5H81V118.5H88.5V127H68V12H73ZM81 63.5H98C107.8 63.5 113 57.2 113 45.5C113 33.2 107.2 26 96.5 26H81V63.5Z"/>
-          <!-- Top Crown Bridge -->
-          <rect x="47" y="12" width="38" height="14"/>
-        </g>
-      </svg>
-      <div class="min-w-0 flex flex-col justify-center">
-        <span class="font-black text-[#001489] tracking-tight leading-none whitespace-nowrap" style="font-size: clamp(1.25rem, 2.35vw, 3.15rem);">
-          Ross School of Business
-        </span>
+    <!-- Left: Inline Cap-Height Bold Back-to-Back Double-R Monogram + Wordmark -->
+    <div class="flex items-baseline min-w-0 flex-1 overflow-hidden">
+      <div class="inline-flex items-baseline whitespace-nowrap text-[#00008B]" style="font-size: clamp(1.35rem, 2.45vw, 3.25rem); line-height: 1;">
+        <!-- Bold Back-to-Back Double-R Monogram sized to match cap-height and baseline -->
+        <svg viewBox="0 0 184 140" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="R" style="height: 0.78em; width: auto; display: inline-block; vertical-align: baseline; margin-right: -0.02em; flex-shrink: 0;">
+          <g fill="#00008B">
+            <!-- Thick Shared Central Vertical Column & Wide Flat Serif Foot -->
+            <rect x="78" y="8" width="28" height="122" />
+            <rect x="64" y="122" width="56" height="14" />
+
+            <!-- Left Mirrored R: Heavy Upper Arch, Thick Bowl & Bold Outward-Flaring Leg -->
+            <path d="M84 8 H46 C20 8 6 23 6 46 C6 65 18 76 36 80 L14 124 H3 V136 H42 V124 H33 L51 82 H84 V64 H48 C34 64 27 57 27 45 C27 32 34 25 48 25 H84 Z" />
+
+            <!-- Right Forward R: Heavy Upper Arch, Thick Bowl & Bold Outward-Flaring Leg -->
+            <path d="M100 8 H138 C164 8 178 23 178 46 C178 65 166 76 148 80 L170 124 H181 V136 H142 V124 H151 L133 82 H100 V64 H136 C150 64 157 57 157 45 C157 32 150 25 136 25 H100 Z" />
+          </g>
+        </svg>
+        <span class="font-bold tracking-tight text-[#00008B]">oss School of Business</span>
       </div>
     </div>
 
