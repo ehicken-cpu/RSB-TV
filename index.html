@@ -91,7 +91,7 @@
 <body class="flex flex-col justify-between w-screen h-screen overflow-hidden bg-[#070d1a] select-none">
 
   <!-- =========================================================================
-       1. TOP HEADER BAR: Responsive RSB Brand Logo + Campus Pill + Instant Clock
+1. TOP HEADER BAR: Responsive RSB Brand Logo + Campus Pill + Instant Clock
        ========================================================================= -->
   <header class="w-full bg-white text-[#00008B] px-5 lg:px-8 py-2.5 flex items-center justify-between gap-4 border-b-4 border-[#00008B] shadow-xl shrink-0 z-20" style="height: 10.5vh; min-height: 74px; max-height: 118px;">
 
@@ -176,7 +176,7 @@
   </script>
 
   <!-- =========================================================================
-       2. MAIN 16:9 WORKSPACE: Left YouTube Playlist (67%) + Right Sidebar (33%)
+2. MAIN 16:9 WORKSPACE: Left YouTube Playlist (67%) + Right Sidebar (33%)
        ========================================================================= -->
   <main class="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 overflow-hidden min-h-0">
 
@@ -319,7 +319,7 @@
         </div>
       </div>
 
-      <!-- WIDGET 2: Rotating Canadian Business Brief (Multi-Source RSS + Curated Fallback) -->
+      <!-- WIDGET 2: Rotating Canadian Business Brief (Live Cloudflare Worker Feed) -->
       <div class="tv-card rounded-2xl p-4 lg:p-5 flex-1 flex flex-col justify-between overflow-hidden min-h-0">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
           <div class="flex items-center gap-2">
@@ -378,27 +378,22 @@
   </main>
 
   <!-- =========================================================================
-       3. BOTTOM DUAL-LAYER TICKER: TSX Stock Market Tape + Canadian Business News
+3. BOTTOM DUAL-LAYER TICKER: TSX Stock Market Tape + Canadian Business News
        ========================================================================= -->
   <footer class="w-full shrink-0 bg-[#050914] border-t-2 border-[#001489] z-20 flex flex-col">
 
-    <!-- Row 1: Dual-Layer TSX Ticker (Instant Native Strip underneath + Live TradingView Tape on top) -->
+    <!-- Row 1: Live TSX / FX Strip powered by Cloudflare Worker -->
     <div class="w-full h-[46px] overflow-hidden bg-[#0a1224] border-b border-slate-800 relative flex items-center">
-      <!-- Instant Native TSX Strip (Always visible immediately; TradingView overlays cleanly if allowed by network) -->
       <div class="w-full overflow-hidden flex items-center">
-        <div class="px-3.5 h-[46px] bg-slate-900 border-r border-slate-700 text-sky-400 font-black text-xs uppercase tracking-wider flex items-center shrink-0 z-10">
-          TSX / FX
+        <div id="tsx-feed-badge" class="px-3.5 h-[46px] bg-slate-900 border-r border-slate-700 text-sky-400 font-black text-xs uppercase tracking-wider flex items-center gap-2 shrink-0 z-10">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+          <span>TSX / FX</span>
         </div>
         <div class="flex-1 overflow-hidden">
           <div id="native-tsx-marquee" class="marquee-track-fast text-xs lg:text-sm font-semibold text-slate-200 whitespace-nowrap">
-            <!-- Populated immediately by isolated TSX module -->
+            <span class="mx-5 text-slate-400">Connecting to live TSX market quotes...</span>
           </div>
         </div>
-      </div>
-
-      <!-- Live TradingView Ticker Tape Overlay -->
-      <div id="tv-widget-wrapper" class="tradingview-widget-container absolute inset-0 w-full h-full z-20 pointer-events-none opacity-0 transition-opacity duration-500">
-        <div class="tradingview-widget-container__widget w-full h-full"></div>
       </div>
     </div>
 
@@ -418,8 +413,7 @@
   </footer>
 
   <!-- =========================================================================
-       4. FAULT-ISOLATED INDEPENDENT JAVASCRIPT MODULES
-       Each widget runs inside its own IIFE + try/catch + AbortController timeout
+4. FAULT-ISOLATED INDEPENDENT JAVASCRIPT MODULES
        ========================================================================= -->
 
   <!-- MODULE A: YouTube Playlist Controller & Smooth IFrame Player API Audio Toggle -->
@@ -469,7 +463,6 @@
           if (inputEl) inputEl.value = currentList;
         }
 
-        // Apply saved custom playlist if different from default
         if (currentList !== DEFAULT_LIST) {
           loadPlaylist(currentList);
         } else if (inputEl) {
@@ -498,7 +491,6 @@
           drawerEl.classList.add('hidden');
         });
 
-        // Smooth Mute/Unmute via YouTube postMessage API (avoids reloading video)
         document.getElementById('btn-toggle-audio').addEventListener('click', function () {
           isMuted = !isMuted;
           try {
@@ -580,7 +572,6 @@
             });
             document.getElementById('weather-status-text').textContent = 'Guelph Station • Updated ' + nowStr;
 
-            // Populate 3-day outlook (indices 0 = Today, 1 = Tomorrow, 2 = Day 3)
             var gridEl = document.getElementById('weather-3day-grid');
             var cards = '';
             for (var i = 0; i < 3; i++) {
@@ -599,258 +590,154 @@
           } catch (err) {
             clearTimeout(timeoutId);
             console.warn('Weather fetch fallback triggered:', err);
-            document.getElementById('weather-status-text').textContent = 'Guelph Station • Retrying shortly';
-            document.getElementById('weather-condition-label').textContent = 'Connection Pending';
+            document.getElementById('weather-status-text').textContent = 'Guelph, Ontario • Retrying automatically';
           }
         }
 
         updateGuelphWeather();
         setInterval(updateGuelphWeather, 15 * 60 * 1000);
-      } catch (e) {
-        console.error('Weather module error:', e);
+      } catch (outerErr) {
+        console.error('Weather module error:', outerErr);
       }
     })();
   </script>
 
-  <!-- MODULE C: Canadian Business Brief (Multi-Source RSS + Curated Rotating Deck) -->
+  <!-- MODULE C: Cloudflare Worker Live TSX Quotes & Canadian Business Headlines -->
   <script>
     (function () {
       try {
-        var CURATED_INSIGHTS = [
+        var WORKER_URL = 'https://rsb-tv-feed.ehicken.workers.dev/';
+
+        var stories = [
           {
-            title: 'S&P/TSX Composite tracks Canadian financial, energy, and technology leaders across Toronto markets.',
-            source: 'TSX Market Brief',
-            tag: 'Canadian Equities'
+            source: 'CBC Business',
+            title: 'S&P/TSX Composite tracks Canadian banking, energy, and technology leaders across Toronto markets.'
           },
           {
-            title: 'Bank of Canada monitors inflation trends, productivity growth, and domestic business investment.',
-            source: 'Canadian Economy',
-            tag: 'Monetary Policy'
+            source: 'Financial Post',
+            title: 'Bank of Canada monitors inflation, productivity growth, and domestic business investment across Ontario.'
           },
           {
-            title: 'Major Canadian banks including RBC, TD, BMO, and Scotiabank highlight commercial lending resilience.',
-            source: 'Financial Sector',
-            tag: 'Banking & Finance'
-          },
-          {
-            title: 'Guelph–Waterloo–Toronto innovation corridor connects Ross School of Business talent with global markets.',
-            source: 'Ross School of Business',
-            tag: 'Campus & Industry'
-          },
-          {
-            title: 'Canadian energy and rail infrastructure leaders Enbridge, CN Rail, and CPKC anchor North American trade.',
-            source: 'TSX Industrials',
-            tag: 'Supply Chain & Energy'
-          },
-          {
-            title: 'Canadian technology and retail innovators Shopify and Alimentation Couche-Tard expand global footprints.',
-            source: 'Canadian Enterprise',
-            tag: 'Growth & Strategy'
+            source: 'RSB Market Watch',
+            title: 'Guelph–Waterloo–Toronto innovation corridor connects Ross School of Business students with Canadian industry leaders.'
           }
         ];
 
-        var activeStories = CURATED_INSIGHTS.slice();
         var activeIndex = 0;
 
-        function stripTags(str) {
-          return (str || '').replace(/<[^>]*>?/gm, '').trim();
+        function escapeHtml(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
         }
 
-        function renderSpotlight() {
-          if (!activeStories.length) return;
-          var story = activeStories[activeIndex % activeStories.length];
-          var next1 = activeStories[(activeIndex + 1) % activeStories.length];
-          var next2 = activeStories[(activeIndex + 2) % activeStories.length];
+        function renderSpotlight(idx) {
+          if (!stories.length) return;
+          activeIndex = idx % stories.length;
+          var current = stories[activeIndex];
+          var next1 = stories[(activeIndex + 1) % stories.length];
+          var next2 = stories[(activeIndex + 2) % stories.length];
 
-          document.getElementById('spotlight-tag').textContent = story.tag || 'Canadian Business';
-          document.getElementById('spotlight-counter').textContent = ((activeIndex % activeStories.length) + 1) + ' / ' + activeStories.length;
-          document.getElementById('spotlight-headline').textContent = story.title;
-          document.getElementById('spotlight-source').textContent = story.source || 'CBC Business';
-          document.getElementById('spotlight-time').textContent = story.time || 'Live Brief';
+          var counterEl = document.getElementById('spotlight-counter');
+          var headlineEl = document.getElementById('spotlight-headline');
+          var sourceEl = document.getElementById('spotlight-source');
+          var secondaryEl = document.getElementById('secondary-headlines-list');
 
-          // Restart 12s progress bar animation
-          var bar = document.getElementById('spotlight-progress-bar');
-          if (bar) {
-            bar.classList.remove('headline-progress');
-            void bar.offsetWidth;
-            bar.classList.add('headline-progress');
-          }
+          if (counterEl) counterEl.textContent = (activeIndex + 1) + ' / ' + stories.length;
+          if (headlineEl) headlineEl.textContent = current.title;
+          if (sourceEl) sourceEl.textContent = current.source || 'Canadian Business';
 
-          var secList = document.getElementById('secondary-headlines-list');
-          if (secList) {
-            secList.innerHTML =
-              '<div class="p-2.5 rounded-xl bg-slate-900/65 border border-slate-800/90">' +
-                '<p class="text-xs lg:text-sm font-medium text-slate-200 line-clamp-2">' + next1.title + '</p>' +
+          if (secondaryEl) {
+            secondaryEl.innerHTML =
+              '<div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">' +
+                '<div class="text-[10px] font-bold uppercase tracking-wider text-amber-400/90 mb-0.5">' + escapeHtml(next1.source) + '</div>' +
+                '<p class="text-xs lg:text-sm font-medium text-slate-200 line-clamp-2">' + escapeHtml(next1.title) + '</p>' +
               '</div>' +
-              '<div class="p-2.5 rounded-xl bg-slate-900/65 border border-slate-800/90">' +
-                '<p class="text-xs lg:text-sm font-medium text-slate-200 line-clamp-2">' + next2.title + '</p>' +
+              '<div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">' +
+                '<div class="text-[10px] font-bold uppercase tracking-wider text-sky-400/90 mb-0.5">' + escapeHtml(next2.source) + '</div>' +
+                '<p class="text-xs lg:text-sm font-medium text-slate-200 line-clamp-2">' + escapeHtml(next2.title) + '</p>' +
               '</div>';
           }
         }
 
-        function updateBottomMarquee(stories) {
-          var marqueeEl = document.getElementById('bottom-news-marquee');
-          if (!marqueeEl) return;
-          var itemsHtml = stories.map(function (s) {
-            return '<span class="mx-6 inline-flex items-center"><span class="text-amber-300 mr-2.5">◆</span>' + s.title + '</span>';
-          }).join('');
-          marqueeEl.innerHTML = itemsHtml + itemsHtml;
-        }
+        function renderTsxMarquee(quotes) {
+          if (!Array.isArray(quotes) || !quotes.length) return;
+          var trackEl = document.getElementById('native-tsx-marquee');
+          if (!trackEl) return;
 
-        async function fetchFeedWithTimeout(feedUrl) {
-          var controller = new AbortController();
-          var timer = setTimeout(function () { controller.abort(); }, 6000);
-          var endpoint = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(feedUrl);
-          try {
-            var res = await fetch(endpoint, { signal: controller.signal });
-            clearTimeout(timer);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            var json = await res.json();
-            if (json.status === 'ok' && Array.isArray(json.items) && json.items.length > 0) {
-              return json.items;
-            }
-            return null;
-          } catch (e) {
-            clearTimeout(timer);
-            return null;
-          }
-        }
-
-        async function refreshBusinessBrief() {
-          // Primary: CBC Business RSS; Backup: Financial Post Business RSS
-          var items = await fetchFeedWithTimeout('https://www.cbc.ca/webservice/rss/rss-business');
-          var sourceLabel = 'CBC Business';
-
-          if (!items) {
-            items = await fetchFeedWithTimeout('https://financialpost.com/feed');
-            sourceLabel = 'Financial Post';
-          }
-
-          if (items && items.length > 0) {
-            activeStories = items.slice(0, 8).map(function (it) {
-              var timeLabel = 'Live Feed';
-              if (it.pubDate) {
-                var parsedDate = new Date(it.pubDate.replace(' ', 'T') + 'Z');
-                if (!isNaN(parsedDate.getTime())) {
-                  timeLabel = parsedDate.toLocaleTimeString('en-CA', {
-                    timeZone: 'America/Toronto',
-                    hour: 'numeric',
-                    minute: '2-digit'
-                  });
-                }
-              }
-              return {
-                title: stripTags(it.title),
-                source: sourceLabel,
-                tag: 'Live Canadian Business',
-                time: timeLabel
-              };
-            });
-            document.getElementById('brief-source-badge').textContent = sourceLabel + ' Live';
-          } else {
-            activeStories = CURATED_INSIGHTS.slice();
-            document.getElementById('brief-source-badge').textContent = 'TSX / Campus Brief';
-          }
-
-          activeIndex = 0;
-          renderSpotlight();
-          updateBottomMarquee(activeStories);
-
-          var updatedNow = new Date().toLocaleTimeString('en-CA', {
-            timeZone: 'America/Toronto',
-            hour: 'numeric',
-            minute: '2-digit'
-          });
-          document.getElementById('brief-updated-time').textContent = 'Updated ' + updatedNow;
-        }
-
-        // Render curated stories immediately on frame 1, then fetch live RSS
-        renderSpotlight();
-        updateBottomMarquee(activeStories);
-        refreshBusinessBrief();
-
-        setInterval(function () {
-          activeIndex = (activeIndex + 1) % activeStories.length;
-          renderSpotlight();
-        }, 12000);
-
-        setInterval(refreshBusinessBrief, 10 * 60 * 1000);
-      } catch (e) {
-        console.error('Business Brief module error:', e);
-      }
-    })();
-  </script>
-
-  <!-- MODULE D: Dual-Layer Canadian TSX Stock Ticker (Instant Native Strip + Live TradingView Tape) -->
-  <script>
-    (function () {
-      try {
-        var TSX_COMPANIES = [
-          { symbol: 'TSX:RY', name: 'Royal Bank of Canada', sector: 'Financials' },
-          { symbol: 'TSX:TD', name: 'Toronto-Dominion Bank', sector: 'Financials' },
-          { symbol: 'TSX:SHOP', name: 'Shopify Inc.', sector: 'Technology' },
-          { symbol: 'TSX:ENB', name: 'Enbridge Inc.', sector: 'Energy' },
-          { symbol: 'TSX:CNR', name: 'Canadian National Railway', sector: 'Industrials' },
-          { symbol: 'TSX:BN', name: 'Brookfield Corp.', sector: 'Asset Mgmt' },
-          { symbol: 'TSX:BMO', name: 'Bank of Montreal', sector: 'Financials' },
-          { symbol: 'TSX:BNS', name: 'Bank of Nova Scotia', sector: 'Financials' },
-          { symbol: 'TSX:CP', name: 'Canadian Pacific Kansas City', sector: 'Industrials' },
-          { symbol: 'TSX:ATD', name: 'Alimentation Couche-Tard', sector: 'Consumer' },
-          { symbol: 'FX:USDCAD', name: 'US Dollar / Canadian Dollar', sector: 'Currency' }
-        ];
-
-        // 1. Render instant native TSX marquee immediately so bar is never blank
-        var nativeTrack = document.getElementById('native-tsx-marquee');
-        if (nativeTrack) {
-          var stripHtml = TSX_COMPANIES.map(function (c) {
-            return '<span class="mx-5 inline-flex items-center gap-2">' +
-                     '<span class="font-black text-amber-400">' + c.symbol + '</span>' +
-                     '<span class="text-slate-100">' + c.name + '</span>' +
-                     '<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">' + c.sector + '</span>' +
+          var html = quotes.map(function (q) {
+            var colorCls = q.up ? 'text-emerald-400' : 'text-rose-400';
+            var arrow = q.up ? '▲' : '▼';
+            return '<span class="inline-flex items-center gap-2 mx-5">' +
+                     '<strong class="text-white font-bold">' + escapeHtml(q.symbol) + '</strong>' +
+                     '<span class="text-slate-300 font-mono">' + escapeHtml(q.price) + '</span>' +
+                     '<span class="' + colorCls + ' font-mono font-bold">' + arrow + ' ' + escapeHtml(q.changePct) + '</span>' +
                    '</span>';
           }).join('');
-          nativeTrack.innerHTML = stripHtml + stripHtml;
+
+          // Duplicate once for continuous seamless loop
+          trackEl.innerHTML = html + html;
         }
 
-        // 2. Load live TradingView Ticker Tape asynchronously; reveal smoothly when loaded
-        var wrapper = document.getElementById('tv-widget-wrapper');
-        if (wrapper) {
-          var tvScript = document.createElement('script');
-          tvScript.type = 'text/javascript';
-          tvScript.src = 'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js';
-          tvScript.async = true;
-          tvScript.text = JSON.stringify({
-            symbols: [
-              { proName: 'TSX:RY', title: 'Royal Bank (RY)' },
-              { proName: 'TSX:TD', title: 'TD Bank (TD)' },
-              { proName: 'TSX:SHOP', title: 'Shopify (SHOP)' },
-              { proName: 'TSX:ENB', title: 'Enbridge (ENB)' },
-              { proName: 'TSX:CNR', title: 'CN Rail (CNR)' },
-              { proName: 'TSX:BN', title: 'Brookfield (BN)' },
-              { proName: 'TSX:BMO', title: 'Bank of Montreal (BMO)' },
-              { proName: 'TSX:BNS', title: 'Scotiabank (BNS)' },
-              { proName: 'TSX:CP', title: 'CPKC Rail (CP)' },
-              { proName: 'TSX:ATD', title: 'Couche-Tard (ATD)' },
-              { proName: 'FX_IDC:USDCAD', title: 'USD / CAD' }
-            ],
-            showSymbolLogo: true,
-            isTransparent: false,
-            displayMode: 'regular',
-            colorTheme: 'dark',
-            locale: 'en'
-          });
+        function renderNewsMarquee(items) {
+          if (!Array.isArray(items) || !items.length) return;
+          var marqueeEl = document.getElementById('bottom-news-marquee');
+          if (!marqueeEl) return;
 
-          tvScript.onload = function () {
-            setTimeout(function () {
-              wrapper.classList.remove('opacity-0', 'pointer-events-none');
-              wrapper.classList.add('opacity-100');
-            }, 900);
-          };
+          var html = items.map(function (item) {
+            return '<span class="mx-6">◆ <strong class="text-amber-300">' + escapeHtml(item.source) + ':</strong> ' + escapeHtml(item.title) + '</span>';
+          }).join('');
 
-          wrapper.appendChild(tvScript);
+          marqueeEl.innerHTML = html + html;
         }
-      } catch (e) {
-        console.error('TSX Ticker module error:', e);
+
+        renderSpotlight(0);
+        setInterval(function () {
+          renderSpotlight(activeIndex + 1);
+        }, 12000);
+
+        async function syncWorkerFeeds() {
+          var controller = new AbortController();
+          var timeoutId = setTimeout(function () { controller.abort(); }, 8000);
+
+          try {
+            var res = await fetch(WORKER_URL, { signal: controller.signal, cache: 'no-store' });
+            clearTimeout(timeoutId);
+            if (!res.ok) throw new Error('Worker HTTP ' + res.status);
+            var data = await res.json();
+
+            if (Array.isArray(data.quotes) && data.quotes.length > 0) {
+              renderTsxMarquee(data.quotes);
+            }
+
+            if (Array.isArray(data.headlines) && data.headlines.length > 0) {
+              stories = data.headlines;
+              renderNewsMarquee(stories);
+              if (activeIndex >= stories.length) activeIndex = 0;
+              renderSpotlight(activeIndex);
+            }
+
+            var nowStr = new Date().toLocaleTimeString('en-CA', {
+              timeZone: 'America/Toronto',
+              hour: 'numeric',
+              minute: '2-digit'
+            });
+            var badgeEl = document.getElementById('brief-source-badge');
+            var updatedEl = document.getElementById('brief-updated-time');
+            if (badgeEl) badgeEl.textContent = 'Live • CBC / FP';
+            if (updatedEl) updatedEl.textContent = 'Updated ' + nowStr;
+          } catch (err) {
+            clearTimeout(timeoutId);
+            console.warn('Worker sync issue:', err);
+          }
+        }
+
+        syncWorkerFeeds();
+        setInterval(syncWorkerFeeds, 3 * 60 * 1000);
+      } catch (outerErr) {
+        console.error('Worker feeds module error:', outerErr);
       }
     })();
   </script>
